@@ -20,6 +20,7 @@ MAGIC = {
     b"ElfFile\x00": "evtx",
     b"regf": "registry_hive",
     b"SQLite format 3\x00": "sqlite",
+    b"L\x00\x00\x00\x01\x14\x02\x00": "lnk",
 }
 
 
@@ -89,7 +90,8 @@ def file_info(path: str) -> dict[str, Any]:
         ],
         "next": {
             "evtx": "evtx_summary, then evtx_query",
-            "registry_hive": "registry_autoruns or registry_key",
+            "registry_hive": "registry_autoruns, registry_execution, registry_usb or registry_key",
+            "lnk": "lnk_info",
             "sqlite": "browser_history (if this is a Chrome 'History' or Firefox 'places.sqlite')",
         }.get(kind, "no parser for this type"),
     }
@@ -146,3 +148,16 @@ def check_allowed(path: Path) -> None:
     root = env_root()
     if root and not path.is_relative_to(Path(root).expanduser().resolve()):
         raise EvidenceError(f"{path} is outside DFIR_MCP_ROOT ({root})")
+
+
+def output_path(path: str) -> Path:
+    """Where a report may be written: a new file, inside DFIR_MCP_ROOT when that is set,
+    and never on top of an existing file."""
+    out = Path(path).expanduser()
+    out = (out.parent.resolve() / out.name) if out.parent.exists() else out.absolute()
+    if not out.parent.is_dir():
+        raise EvidenceError(f"folder does not exist: {out.parent}")
+    check_allowed(out)
+    if out.exists():
+        raise EvidenceError(f"{out} already exists; refusing to overwrite")
+    return out

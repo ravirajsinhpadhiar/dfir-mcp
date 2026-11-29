@@ -4,31 +4,49 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dfir-mcp"
-version = "0.1.0"
-description = "Digital forensics for AI agents: an MCP server that parses Windows event logs, registry hives and browser history read-only, with a hash and stated limitations on every result."
+version = "0.2.0"
+description = "Digital forensics for AI agents: an MCP server that parses Windows event logs, registry execution and USB artifacts, shortcuts and browser history read-only, with a hash and stated limitations on every result."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
-authors = [{ name = "Ravirajsinh Padhiar" }]
-keywords = ["dfir", "digital-forensics", "incident-response", "mcp", "evtx", "registry", "timeline"]
+authors = [{ name = "Ravirajsinh Padhiar", email = "ravirajsinhpadhiar@gmail.com" }]
+keywords = ["dfir", "digital-forensics", "incident-response", "mcp", "model-context-protocol", "ai-agents", "evtx", "registry", "amcache", "shimcache", "lnk", "timeline"]
 classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Information Technology",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "License :: OSI Approved :: MIT License",
   "Topic :: Security",
+  "Topic :: System :: Systems Administration",
 ]
-dependencies = ["mcp>=1.2", "python-evtx>=0.8", "regipy>=5.0"]
+dependencies = ["mcp>=1.2", "python-evtx>=0.8", "regipy>=5.0", "LnkParse3>=1.5"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
 dfir-mcp = "dfir_mcp.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/ravirajsinhpadhiar/dfir-mcp"
+Issues = "https://github.com/ravirajsinhpadhiar/dfir-mcp/issues"
+Changelog = "https://github.com/ravirajsinhpadhiar/dfir-mcp/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/dfir_mcp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

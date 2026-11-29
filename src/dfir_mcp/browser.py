@@ -2,12 +2,20 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 from urllib.parse import quote
 
 from .evidence import (
-    EvidenceError, check_allowed, detect_type, evidence_block, in_window, prtime, resolve, webkit_time,
+    EvidenceError,
+    check_allowed,
+    detect_type,
+    evidence_block,
+    in_window,
+    prtime,
+    resolve,
+    webkit_time,
 )
 
 

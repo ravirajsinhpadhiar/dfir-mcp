@@ -1,0 +1,36 @@
+name: Bug report
+description: A parser returned a wrong result, crashed or behaved unexpectedly
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: dfir-mcp version
+      description: Output of `dfir-mcp --version`
+    validations:
+      required: true
+  - type: input
+    id: artifact
+    attributes:
+      label: Artifact type
+      placeholder: e.g. Security.evtx from Windows 11 23H2
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or tool call, and output
+      render: shell
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Evidence handling
+      options:
+        - label: I have not attached any file from a real case or containing personal data
+          required: true

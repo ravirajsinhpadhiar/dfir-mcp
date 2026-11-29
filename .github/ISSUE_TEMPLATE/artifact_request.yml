@@ -1,0 +1,22 @@
+name: Artifact request
+description: Ask for a new forensic artifact to be supported
+labels: [enhancement]
+body:
+  - type: input
+    id: artifact
+    attributes:
+      label: Artifact
+      placeholder: e.g. Prefetch (.pf), SRUM, jump lists
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What question would it answer in an investigation?
+    validations:
+      required: true
+  - type: textarea
+    id: samples
+    attributes:
+      label: Public sample files or format documentation
+      description: Links to openly licensed samples or specifications help a lot.

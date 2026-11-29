@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from dfir_mcp import browser, evidence, evtx, registry, timeline
+from dfir_mcp import browser, evidence, evtx, execution, lnk, registry, timeline
 from dfir_mcp.cli import main
 from dfir_mcp.evidence import EvidenceError
 
@@ -25,7 +25,10 @@ def _unpack(name: str, dest: Path) -> Path:
 @pytest.fixture(scope="session")
 def samples(tmp_path_factory):
     d = tmp_path_factory.mktemp("evidence")
-    return {"evtx": _unpack("security.evtx", d), "ntuser": _unpack("NTUSER.DAT", d), "dir": d}
+    lnk_copy = d / "microsoft_example.lnk"
+    lnk_copy.write_bytes((DATA / "microsoft_example.lnk").read_bytes())
+    return {"evtx": _unpack("security.evtx", d), "ntuser": _unpack("NTUSER.DAT", d),
+            "system": _unpack("SYSTEM", d), "amcache": _unpack("Amcache.hve", d), "lnk": lnk_copy, "dir": d}
 
 
 @pytest.fixture(scope="session")
@@ -69,7 +72,8 @@ def firefox_db(tmp_path):
     con.executescript(
         """
         CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url TEXT, title TEXT, visit_count INTEGER);
-        CREATE TABLE moz_historyvisits(id INTEGER PRIMARY KEY, place_id INTEGER, visit_date INTEGER, visit_type INTEGER);
+        CREATE TABLE moz_historyvisits(id INTEGER PRIMARY KEY, place_id INTEGER, visit_date INTEGER,
+                                       visit_type INTEGER);
         """
     )
     con.execute("INSERT INTO moz_places VALUES (1,'https://mozilla.example/','Home',1)")
@@ -192,10 +196,58 @@ def test_non_history_sqlite_is_rejected(tmp_path):
         browser.history(str(p))
 
 
+# ---------------------------------------------------------------- execution, USB, LNK
+def test_userassist_from_ntuser(samples):
+    r = execution.execution(str(samples["ntuser"]), contains="cmd.exe")
+    assert r["hive_type"] == "ntuser" and set(r["artifacts"]) == {"UserAssist"}
+    assert r["entries"] and all(e["artifact"] == "UserAssist" for e in r["entries"])
+    assert len({(e["path"], e["time_utc"]) for e in r["entries"]}) == len(r["entries"])  # no duplicates
+    assert r["entries"][0]["details"]["run_count"] >= 1
+
+
+def test_bam_and_shimcache_from_system(samples):
+    r = execution.execution(str(samples["system"]), limit=2000)
+    kinds = {e["artifact"] for e in r["entries"]}
+    assert kinds == {"BAM", "ShimCache"} and r["plugin_errors"] == []
+    assert "NOT the time it ran" in r["artifacts"]["ShimCache"]
+    assert any("does not prove" in line for line in r["limitations"])
+
+
+def test_amcache_entries_carry_sha1(samples):
+    r = execution.execution(str(samples["amcache"]), contains="vmtoolsd.exe")
+    assert r["total"] >= 1 and len(r["entries"][0]["details"]["sha1"]) == 40
+
+
+def test_execution_rejects_other_hives(samples, tmp_path):
+    with pytest.raises(EvidenceError, match="not a registry hive"):
+        execution.execution(str(samples["evtx"]))
+    with pytest.raises(EvidenceError, match="not a SYSTEM hive"):
+        execution.usb_devices(str(samples["ntuser"]))
+
+
+def test_usb_devices(samples):
+    devices = execution.usb_devices(str(samples["system"]))["devices"]
+    assert len(devices) == 1
+    d = devices[0]
+    assert d["vendor"] == "Ven_SanDisk" and d["serial"].startswith("200608767007B7C08A6A")
+    assert d["last_connected_utc"].startswith("2020-03-17")
+
+
+def test_lnk_microsoft_spec_example(samples):
+    assert evidence.detect_type(samples["lnk"]) == "lnk"
+    r = lnk.parse(str(samples["lnk"]))
+    assert r["target_path"] == "C:\\test\\a.txt"
+    assert r["origin_machine"] == "chris-xps"
+    assert r["volume"]["serial_number"] == "0x307a8a81" and r["volume"]["drive_type"] == "DRIVE_FIXED"
+    assert r["target_times_utc"]["created"].startswith("2008-09-12T20:27:17")
+    with pytest.raises(EvidenceError, match="not a Windows shortcut"):
+        lnk.parse(str(samples["ntuser"]))
+
+
 # ---------------------------------------------------------------- timeline
 def test_timeline_merges_sorts_and_writes_csv(chrome_db, firefox_db, samples, tmp_path):
     out = tmp_path / "timeline.csv"
-    r = timeline.build([str(chrome_db), str(firefox_db), str(samples["ntuser"]), "/no/such/file"],
+    r = timeline.build([str(chrome_db), str(firefox_db), str(samples["lnk"]), "/no/such/file"],
                        out_csv=str(out))
     assert r["total_events"] == 5
     assert [s["reason"].split(" for")[0] for s in r["skipped"]] == ["no timeline parser", "no such file: /no/such/file"]
@@ -209,7 +261,32 @@ def test_timeline_merges_sorts_and_writes_csv(chrome_db, firefox_db, samples, tm
         timeline.build([str(chrome_db)], out_csv=str(out))
 
 
+def test_timeline_includes_registry_but_not_shimcache(samples):
+    r = timeline.build([str(samples["ntuser"]), str(samples["system"])], limit=5000)
+    types = {e["type"] for e in r["events"]}
+    assert {"registry:userassist", "registry:bam"} <= types
+    assert "registry:shimcache" not in types
+    assert r["skipped"] == []
+
+
+def test_timeline_csv_respects_root(chrome_db, tmp_path, monkeypatch):
+    monkeypatch.setenv("DFIR_MCP_ROOT", str(chrome_db.parent))
+    elsewhere = tmp_path.parent / "outside-root.csv"
+    with pytest.raises(EvidenceError, match="outside DFIR_MCP_ROOT"):
+        timeline.build([str(chrome_db)], out_csv=str(elsewhere))
+    assert not elsewhere.exists()
+
+
 def test_cli_exit_codes(chrome_db, capsys):
     assert main(["browser", str(chrome_db), "--limit", "1"]) == 0
     assert '"browser_family": "chromium"' in capsys.readouterr().out
     assert main(["info", "/no/such/file"]) == 1
+
+
+def test_cli_new_commands(samples, capsys):
+    assert main(["lnk", str(samples["lnk"])]) == 0
+    assert "chris-xps" in capsys.readouterr().out
+    assert main(["usb", str(samples["system"])]) == 0
+    assert "Ven_SanDisk" in capsys.readouterr().out
+    assert main(["execution", str(samples["ntuser"]), "--limit", "1"]) == 0
+    assert '"UserAssist"' in capsys.readouterr().out

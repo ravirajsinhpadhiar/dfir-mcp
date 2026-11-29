@@ -2,11 +2,19 @@
 from __future__ import annotations
 
 import csv
-from pathlib import Path
 from typing import Any
 
-from . import browser, evtx
-from .evidence import EvidenceError, check_allowed, detect_type, hashes, in_window, parse_iso, resolve
+from . import browser, evtx, execution
+from .evidence import (
+    EvidenceError,
+    check_allowed,
+    detect_type,
+    hashes,
+    in_window,
+    output_path,
+    parse_iso,
+    resolve,
+)
 
 FIELDS = ["time", "source", "type", "summary", "ref", "evidence_sha256"]
 
@@ -18,7 +26,7 @@ def build(
     out_csv: str | None = None,
     limit: int = 200,
 ) -> dict[str, Any]:
-    """Timeline across EVTX logs and browser history databases.
+    """Timeline across EVTX logs, browser history databases and registry execution artifacts.
 
     Returns the first `limit` rows; with `out_csv` the full timeline is written there.
     """
@@ -33,6 +41,8 @@ def build(
                 source = evtx.timeline_rows(str(p))
             elif kind == "sqlite":
                 source = browser.timeline_rows(str(p))
+            elif kind == "registry_hive":
+                source = execution.timeline_rows(str(p))
             else:
                 skipped.append({"path": raw, "reason": f"no timeline parser for type '{kind}'"})
                 continue
@@ -50,9 +60,7 @@ def build(
     rows.sort(key=lambda r: parse_iso(r["time"]))
     written = None
     if out_csv:
-        out = Path(out_csv).expanduser()
-        if out.exists():
-            raise EvidenceError(f"{out} already exists; refusing to overwrite")
+        out = output_path(out_csv)
         with open(out, "w", newline="", encoding="utf-8") as fh:
             writer = csv.DictWriter(fh, fieldnames=FIELDS)
             writer.writeheader()
@@ -69,6 +77,7 @@ def build(
         "csv": written,
         "limitations": [
             "Sources keep time with different clocks; ordering across machines assumes those clocks agreed.",
-            "Registry hives are not placed on the timeline in this version.",
+            "Registry rows come from UserAssist, BAM and Amcache only. ShimCache is left out because "
+            "its time is a file modification time, not an execution time.",
         ],
     }

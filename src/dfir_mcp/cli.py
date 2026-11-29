@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 
-from . import __version__, browser, evidence, evtx, registry, timeline
+from . import __version__, browser, evidence, evtx, execution, lnk, registry, timeline
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -44,6 +44,18 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("autoruns", help="Run-key autostart entries of NTUSER.DAT or SOFTWARE")
     s.add_argument("path")
 
+    s = sub.add_parser("execution", help="program-execution evidence: UserAssist, BAM, ShimCache, Amcache")
+    s.add_argument("path")
+    s.add_argument("--contains")
+    s.add_argument("--limit", type=int, default=100)
+    s.add_argument("--offset", type=int, default=0)
+
+    s = sub.add_parser("usb", help="USB mass-storage devices from a SYSTEM hive")
+    s.add_argument("path")
+
+    s = sub.add_parser("lnk", help="parse a Windows shortcut (.lnk) file")
+    s.add_argument("path")
+
     s = sub.add_parser("timeline", help="merged timeline of several artifacts")
     s.add_argument("paths", nargs="+")
     s.add_argument("--start")
@@ -69,6 +81,9 @@ def main(argv: list[str] | None = None) -> int:
             "browser": lambda: browser.history(args.path, args.start, args.end, args.contains, args.limit),
             "reg-key": lambda: registry.key(args.path, args.key_path),
             "autoruns": lambda: registry.autoruns(args.path),
+            "execution": lambda: execution.execution(args.path, args.contains, args.limit, args.offset),
+            "usb": lambda: execution.usb_devices(args.path),
+            "lnk": lambda: lnk.parse(args.path),
             "timeline": lambda: timeline.build(args.paths, args.start, args.end, args.csv, args.limit),
         }[args.command]()
     except evidence.EvidenceError as exc:

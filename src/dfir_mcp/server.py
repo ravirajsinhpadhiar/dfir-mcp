@@ -1,9 +1,10 @@
 """MCP server exposing the parsers as tools. All tools are read-only on evidence."""
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
-from . import browser, evidence, evtx, registry, timeline
+from . import browser, evidence, evtx, execution, lnk, registry, timeline
 
 try:  # mcp 2.x
     from mcp.server.mcpserver import MCPServer as _Server
@@ -88,6 +89,32 @@ def registry_autoruns(path: str) -> dict[str, Any]:
 
 
 @server.tool()
+def registry_execution(
+    path: str,
+    contains: str | None = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Program-execution evidence from a registry hive: UserAssist (NTUSER.DAT), BAM and
+    ShimCache (SYSTEM) or Amcache (Amcache.hve). Each row names its artifact, and the
+    'artifacts' block says what each timestamp means; ShimCache times are NOT run times."""
+    return _safe(execution.execution, path, contains, limit, offset)
+
+
+@server.tool()
+def registry_usb(path: str) -> dict[str, Any]:
+    """USB mass-storage devices (vendor, product, serial, first/last connected) from a SYSTEM hive."""
+    return _safe(execution.usb_devices, path)
+
+
+@server.tool()
+def lnk_info(path: str) -> dict[str, Any]:
+    """Target path, target timestamps, volume serial, network share and origin machine
+    of a Windows shortcut (.lnk) file."""
+    return _safe(lnk.parse, path)
+
+
+@server.tool()
 def build_timeline(
     paths: list[str],
     start: str | None = None,
@@ -95,9 +122,10 @@ def build_timeline(
     out_csv: str | None = None,
     limit: int = 200,
 ) -> dict[str, Any]:
-    """One UTC-ordered timeline from several .evtx logs and browser history databases.
+    """One UTC-ordered timeline from .evtx logs, browser history databases and registry
+    hives (UserAssist, BAM, Amcache).
     Each row carries the SHA-256 of the file it came from. out_csv writes the full timeline
-    to a new file (never overwrites)."""
+    to a new file (never overwrites; must be inside DFIR_MCP_ROOT when that is set)."""
     return _safe(timeline.build, paths, start, end, out_csv, limit)
 
 

@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import Evtx.Evtx as _evtx
 
@@ -64,7 +65,7 @@ def _records(path: Path) -> Iterator[dict[str, Any]]:
                 yield {"_error": "record has no System element"}
                 continue
 
-            def text(tag: str) -> str | None:
+            def text(tag: str, system: ET.Element = system) -> str | None:
                 el = system.find(f"{NS}{tag}")
                 return el.text if el is not None else None
 
@@ -79,7 +80,8 @@ def _records(path: Path) -> Iterator[dict[str, Any]]:
                 for i, el in enumerate(node.iter()):
                     if el is node or not (el.text and el.text.strip()):
                         continue
-                    name = el.get("Name") or el.tag.replace(NS, "") + (f"_{i}" if el.get("Name") is None and el.tag == f"{NS}Data" else "")
+                    suffix = f"_{i}" if el.get("Name") is None and el.tag == f"{NS}Data" else ""
+                    name = el.get("Name") or el.tag.replace(NS, "") + suffix
                     data[name] = el.text.strip()
             try:
                 event_id = int(text("EventID") or -1)
