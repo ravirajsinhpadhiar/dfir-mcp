@@ -4,7 +4,7 @@ dfir-mcp parses untrusted files (evidence from compromised systems) and is drive
 
 ## Reporting
 
-Please report vulnerabilities privately through GitHub's [private vulnerability reporting](https://github.com/ravirajsinhpadhiar/dfir-mcp/security/advisories/new) or by email to ravirajsinhpadhiar@gmail.com. Include the version, a description and, if you can share it, a file that triggers the problem.
+Please report vulnerabilities privately through GitHub's [private vulnerability reporting](https://github.com/ravirajsinhpadhiar/dfir-mcp/security/advisories/new). Include the version, a description and, if you can share it, a file that triggers the problem.
 
 You can expect an acknowledgement within 7 days. Please do not open a public issue until a fix is released.
 

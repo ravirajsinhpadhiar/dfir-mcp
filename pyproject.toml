@@ -9,7 +9,7 @@ description = "Digital forensics for AI agents: an MCP server that parses Window
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
-authors = [{ name = "Ravirajsinh Padhiar", email = "ravirajsinhpadhiar@gmail.com" }]
+authors = [{ name = "Ravirajsinh Padhiar" }]
 keywords = ["dfir", "digital-forensics", "incident-response", "mcp", "model-context-protocol", "ai-agents", "evtx", "registry", "amcache", "shimcache", "lnk", "timeline"]
 classifiers = [
   "Development Status :: 4 - Beta",

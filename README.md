@@ -209,4 +209,4 @@ Built on [python-evtx](https://github.com/williballenthin/python-evtx), [regipy]
 
 ## Licence
 
-MIT. Built by [Ravirajsinh Padhiar](https://ravirajsinhpadhiar.github.io), Assistant Professor of cybersecurity, Marwadi University.
+MIT. Built by [Ravirajsinh Padhiar](https://github.com/ravirajsinhpadhiar).
