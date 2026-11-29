@@ -1,12 +1,15 @@
 # Publishes to PyPI when a GitHub release is published.
 # One-time setup: on pypi.org add a "trusted publisher" for this repository,
-# workflow release.yml, environment pypi. No API token is stored here.
+# workflow release.yml, environment pypi. Then set the repository variable
+# PUBLISH_TO_PYPI to true (Settings > Secrets and variables > Actions > Variables).
+# Until then the job is skipped. No API token is stored here.
 name: release
 on:
   release:
     types: [published]
 jobs:
   pypi:
+    if: vars.PUBLISH_TO_PYPI == 'true'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
